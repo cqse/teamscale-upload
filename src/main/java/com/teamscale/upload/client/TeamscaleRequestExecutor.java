@@ -232,11 +232,20 @@ public class TeamscaleRequestExecutor {
 					+ " (e.g. your Git commit has been pushed).", response);
 		}
 
-		String message = "The project with ID '" + commandLine.project + "' does not seem to exist in Teamscale."
-				+ " Please ensure that you used one of the project IDs, NOT the project name."
-				+ " You can see the IDs of all projects at "
-				+ TeamscaleUrlUtils.getProjectPerspectiveUrl(commandLine.url)
-				+ "\nPlease also ensure that the Teamscale URL is correct and no proxy is required to access it.";
+		if (responseBodyIndicatesUnknownProject(response)) {
+			throwFatalUploadExceptionForBadResponse(
+					"The project with ID '" + commandLine.project + "' does not seem to exist in Teamscale."
+							+ " Please ensure that you used one of the project IDs, NOT the project name."
+							+ " You can see the IDs of all projects at "
+							+ TeamscaleUrlUtils.getProjectPerspectiveUrl(commandLine.url)
+							+ "\nPlease also ensure that the Teamscale URL is correct and no proxy is required to access it.",
+					response);
+		}
+
+		String message = "The server responded with \"404 Not Found\"."
+				+ " Please see the response below for the reason."
+				+ "\nIf it does not name one, please ensure that the Teamscale URL and the project ID '"
+				+ commandLine.project + "' are correct and that no proxy is required to access Teamscale.";
 		String notFoundHint = commandLine.getAdditionalHttp404Hint();
 		if (notFoundHint != null) {
 			message += "\n" + notFoundHint;
@@ -246,6 +255,17 @@ public class TeamscaleRequestExecutor {
 
 	private static boolean responseBodyIndicatesInvalidRevision(SafeResponse response) {
 		return response.body.contains("Revision") && response.body.contains("not found in either Teamscale or");
+	}
+
+	/**
+	 * Teamscale words this error differently depending on which of its checks
+	 * notices the missing project.
+	 */
+	private static boolean responseBodyIndicatesUnknownProject(SafeResponse response) {
+		// the second text stops before the apostrophe of "don't", as Teamscale uses
+		// both the typewriter and the typographic one
+		return response.body.contains("Could not find a project with ID")
+				|| response.body.contains("doesn't exist or you don");
 	}
 
 	private static void throwFatalUploadExceptionForBadResponse(String message, SafeResponse response)
