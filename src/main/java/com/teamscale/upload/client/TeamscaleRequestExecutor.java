@@ -257,15 +257,8 @@ public class TeamscaleRequestExecutor {
 		return response.body.contains("Revision") && response.body.contains("not found in either Teamscale or");
 	}
 
-	/**
-	 * Teamscale words this error differently depending on which of its checks
-	 * notices the missing project.
-	 */
 	private static boolean responseBodyIndicatesUnknownProject(SafeResponse response) {
-		// the second text stops before the apostrophe of "don't", as Teamscale uses
-		// both the typewriter and the typographic one
-		return response.body.contains("Could not find a project with ID")
-				|| response.body.contains("doesn't exist or you don");
+		return response.body.contains("Could not find a project with ID");
 	}
 
 	private static void throwFatalUploadExceptionForBadResponse(String message, SafeResponse response)

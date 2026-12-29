@@ -20,8 +20,6 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 
 import com.teamscale.upload.autodetect_revision.ProcessUtils;
 import com.teamscale.upload.test_utils.ProxyMockServer;
@@ -482,8 +480,8 @@ public abstract class IntegrationTestBase {
 	 */
 	@Test
 	public void unknownAutodetectedRevisionIsMentionedInErrorMessage() {
-		try (TeamscaleMockServer ignored = TeamscaleMockServer.respondingWith(MOCK_TEAMSCALE_PORT, 404,
-				"HTTP Status Code: 404 Not Found\nMessage: Revision abcdef1234 not found in either Teamscale"
+		try (TeamscaleMockServer ignored = TeamscaleMockServer.respondingWithNotFound(MOCK_TEAMSCALE_PORT,
+				"Revision abcdef1234 not found in either Teamscale"
 						+ " or any of the available VCS repositories.")) {
 			ProcessUtils.ProcessResult result = runUploader(new ReportUploadArguments()
 					.withUrl("http://localhost:" + MOCK_TEAMSCALE_PORT).withAutoDetectCommit());
@@ -504,8 +502,8 @@ public abstract class IntegrationTestBase {
 	 */
 	@Test
 	public void unknownRevisionIsRecognisedWhenARepositoryIsGiven() {
-		try (TeamscaleMockServer ignored = TeamscaleMockServer.respondingWith(MOCK_TEAMSCALE_PORT, 404,
-				"HTTP Status Code: 404 Not Found\nMessage: Revision abcdef1234 not found in either Teamscale"
+		try (TeamscaleMockServer ignored = TeamscaleMockServer.respondingWithNotFound(MOCK_TEAMSCALE_PORT,
+				"Revision abcdef1234 not found in either Teamscale"
 						+ " or VCS connector ID 'my-connector'")) {
 			ProcessUtils.ProcessResult result = runUploader(
 					new ReportUploadArguments().withUrl("http://localhost:" + MOCK_TEAMSCALE_PORT)
@@ -879,18 +877,16 @@ public abstract class IntegrationTestBase {
 		}
 	}
 
-	@ParameterizedTest
-	@ValueSource(strings = { "Could not find a project with ID some-project.",
-			"Project some-project doesn't exist or you don't have the necessary permissions!",
-			"Project some-project doesn't exist or you don\u2019t have the necessary permissions!" })
-	public void unknownProjectIsRecognised(String serverMessage) {
-		try (TeamscaleMockServer ignored = TeamscaleMockServer.respondingWith(MOCK_TEAMSCALE_PORT, 404,
-				"HTTP Status Code: 404 Not Found\nMessage: " + serverMessage)) {
-			ProcessUtils.ProcessResult result = runUploader(
-					new ReportUploadArguments().withUrl("http://localhost:" + MOCK_TEAMSCALE_PORT));
+	@Test
+	public void unknownProjectIsRecognised() {
+		try (TeamscaleMockServer ignored = TeamscaleMockServer.respondingWithNotFound(MOCK_TEAMSCALE_PORT,
+				"Could not find a project with ID some-project.")) {
+			ProcessUtils.ProcessResult result = runUploader(new ReportUploadArguments()
+					.withUrl("http://localhost:" + MOCK_TEAMSCALE_PORT).withProject("some-project"));
 			assertSoftlyThat(softly -> {
 				softly.assertThat(result.exitCode).isNotZero();
-				softly.assertThat(result.errorOutput).contains("does not seem to exist in Teamscale");
+				softly.assertThat(result.errorOutput)
+						.contains("The project with ID 'some-project' does not seem to exist in Teamscale");
 			});
 		}
 	}
@@ -902,8 +898,8 @@ public abstract class IntegrationTestBase {
 	@Test
 	public void unrecognised404RefersToTheServerResponse() {
 		String serverMessage = "No session with ID 1234 found!";
-		try (TeamscaleMockServer ignored = TeamscaleMockServer.respondingWith(MOCK_TEAMSCALE_PORT, 404,
-				"HTTP Status Code: 404 Not Found\nMessage: " + serverMessage)) {
+		try (TeamscaleMockServer ignored = TeamscaleMockServer.respondingWithNotFound(MOCK_TEAMSCALE_PORT,
+				serverMessage)) {
 			ProcessUtils.ProcessResult result = runUploader(
 					new ReportUploadArguments().withUrl("http://localhost:" + MOCK_TEAMSCALE_PORT));
 			assertSoftlyThat(softly -> {
@@ -934,10 +930,10 @@ public abstract class IntegrationTestBase {
 
 	@Test
 	public void vulnerabilityReportUploadToUnknownProjectDoesNotHintAtOldTeamscaleVersion() {
-		try (TeamscaleMockServer ignored = TeamscaleMockServer.respondingWith(MOCK_TEAMSCALE_PORT, 404,
-				"HTTP Status Code: 404 Not Found\nMessage: Could not find a project with ID some-project.")) {
-			ProcessUtils.ProcessResult result = runUploader(
-					new VulnerabilityReportUploadArguments().withUrl("http://localhost:" + MOCK_TEAMSCALE_PORT));
+		try (TeamscaleMockServer ignored = TeamscaleMockServer.respondingWithNotFound(MOCK_TEAMSCALE_PORT,
+				"Could not find a project with ID some-project.")) {
+			ProcessUtils.ProcessResult result = runUploader(new VulnerabilityReportUploadArguments()
+					.withUrl("http://localhost:" + MOCK_TEAMSCALE_PORT).withProject("some-project"));
 			assertSoftlyThat(softly -> {
 				softly.assertThat(result.exitCode).isNotZero();
 				softly.assertThat(result.errorOutput).contains("does not seem to exist in Teamscale");
