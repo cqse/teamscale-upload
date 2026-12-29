@@ -5,6 +5,7 @@ We use [semantic versioning](http://semver.org/):
 - PATCH version when you make backwards compatible bug fixes.
 
 # Next Release
+- [fix] a `404 Not Found` response with an unrecognized reason was always reported as a project that does not exist; the error message now refers to the response of the server instead
 
 # 2.11.2
 - [fix] when an upload attempt fails, its upload session is now deleted in Teamscale instead of being left open

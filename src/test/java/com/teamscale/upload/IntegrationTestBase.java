@@ -480,8 +480,8 @@ public abstract class IntegrationTestBase {
 	 */
 	@Test
 	public void unknownAutodetectedRevisionIsMentionedInErrorMessage() {
-		try (TeamscaleMockServer ignored = TeamscaleMockServer.respondingWith(MOCK_TEAMSCALE_PORT, 404,
-				"HTTP Status Code: 404 Not Found\nMessage: Revision abcdef1234 not found in either Teamscale"
+		try (TeamscaleMockServer ignored = TeamscaleMockServer.respondingWithNotFound(MOCK_TEAMSCALE_PORT,
+				"Revision abcdef1234 not found in either Teamscale"
 						+ " or any of the available VCS repositories.")) {
 			ProcessUtils.ProcessResult result = runUploader(new ReportUploadArguments()
 					.withUrl("http://localhost:" + MOCK_TEAMSCALE_PORT).withAutoDetectCommit());
@@ -502,8 +502,8 @@ public abstract class IntegrationTestBase {
 	 */
 	@Test
 	public void unknownRevisionIsRecognisedWhenARepositoryIsGiven() {
-		try (TeamscaleMockServer ignored = TeamscaleMockServer.respondingWith(MOCK_TEAMSCALE_PORT, 404,
-				"HTTP Status Code: 404 Not Found\nMessage: Revision abcdef1234 not found in either Teamscale"
+		try (TeamscaleMockServer ignored = TeamscaleMockServer.respondingWithNotFound(MOCK_TEAMSCALE_PORT,
+				"Revision abcdef1234 not found in either Teamscale"
 						+ " or VCS connector ID 'my-connector'")) {
 			ProcessUtils.ProcessResult result = runUploader(
 					new ReportUploadArguments().withUrl("http://localhost:" + MOCK_TEAMSCALE_PORT)
@@ -878,35 +878,66 @@ public abstract class IntegrationTestBase {
 	}
 
 	@Test
-	public void vulnerabilityReportUploadToUnknownProjectShowsDetailedHints() {
-		try (TeamscaleMockServer ignored = TeamscaleMockServer.respondingWith(MOCK_TEAMSCALE_PORT, 404, "Not found")) {
-			ProcessUtils.ProcessResult result = runUploader(
-					new VulnerabilityReportUploadArguments().withUrl("http://localhost:" + MOCK_TEAMSCALE_PORT));
+	public void unknownProjectIsRecognised() {
+		try (TeamscaleMockServer ignored = TeamscaleMockServer.respondingWithNotFound(MOCK_TEAMSCALE_PORT,
+				"Could not find a project with ID some-project.")) {
+			ProcessUtils.ProcessResult result = runUploader(new ReportUploadArguments()
+					.withUrl("http://localhost:" + MOCK_TEAMSCALE_PORT).withProject("some-project"));
 			assertSoftlyThat(softly -> {
 				softly.assertThat(result.exitCode).isNotZero();
-				softly.assertThat(result.errorOutput).contains("does not seem to exist in Teamscale");
-				// a 404 may also mean the endpoint is missing, which only the vulnerability
-				// report command says
 				softly.assertThat(result.errorOutput)
-						.contains("may be too old to support vulnerability report uploads");
+						.contains("The project with ID 'some-project' does not seem to exist in Teamscale");
 			});
 		}
 	}
 
 	/**
-	 * The hint that Teamscale may not support vulnerability report uploads yet
-	 * would be misleading for the report upload, whose endpoint has existed for a
-	 * long time.
+	 * TS-44699: A 404 used to be reported as an unknown project unless the revision
+	 * was unknown.
 	 */
 	@Test
-	public void reportUploadToUnknownProjectDoesNotHintAtVulnerabilityReportSupport() {
-		try (TeamscaleMockServer ignored = TeamscaleMockServer.respondingWith(MOCK_TEAMSCALE_PORT, 404, "Not found")) {
+	public void unrecognised404RefersToTheServerResponse() {
+		String serverMessage = "No session with ID 1234 found!";
+		try (TeamscaleMockServer ignored = TeamscaleMockServer.respondingWithNotFound(MOCK_TEAMSCALE_PORT,
+				serverMessage)) {
 			ProcessUtils.ProcessResult result = runUploader(
 					new ReportUploadArguments().withUrl("http://localhost:" + MOCK_TEAMSCALE_PORT));
 			assertSoftlyThat(softly -> {
 				softly.assertThat(result.exitCode).isNotZero();
-				softly.assertThat(result.errorOutput).contains("does not seem to exist in Teamscale");
+				softly.assertThat(result.errorOutput).contains("Please see the response below for the reason.");
+				softly.assertThat(result.errorOutput).contains(serverMessage);
+				softly.assertThat(result.errorOutput).doesNotContain("does not seem to exist in Teamscale");
+				// the endpoint of the report upload has existed for a long time
 				softly.assertThat(result.errorOutput).doesNotContain("vulnerability report");
+			});
+		}
+	}
+
+	/** A Teamscale server that lacks the endpoint gives no specific reason. */
+	@Test
+	public void unrecognised404OfVulnerabilityReportUploadHintsAtOldTeamscaleVersion() {
+		try (TeamscaleMockServer ignored = TeamscaleMockServer.respondingWith(MOCK_TEAMSCALE_PORT, 404, "Not found")) {
+			ProcessUtils.ProcessResult result = runUploader(
+					new VulnerabilityReportUploadArguments().withUrl("http://localhost:" + MOCK_TEAMSCALE_PORT));
+			assertSoftlyThat(softly -> {
+				softly.assertThat(result.exitCode).isNotZero();
+				softly.assertThat(result.errorOutput)
+						.contains("may be too old to support vulnerability report uploads");
+				softly.assertThat(result.errorOutput).doesNotContain("does not seem to exist in Teamscale");
+			});
+		}
+	}
+
+	@Test
+	public void vulnerabilityReportUploadToUnknownProjectDoesNotHintAtOldTeamscaleVersion() {
+		try (TeamscaleMockServer ignored = TeamscaleMockServer.respondingWithNotFound(MOCK_TEAMSCALE_PORT,
+				"Could not find a project with ID some-project.")) {
+			ProcessUtils.ProcessResult result = runUploader(new VulnerabilityReportUploadArguments()
+					.withUrl("http://localhost:" + MOCK_TEAMSCALE_PORT).withProject("some-project"));
+			assertSoftlyThat(softly -> {
+				softly.assertThat(result.exitCode).isNotZero();
+				softly.assertThat(result.errorOutput).contains("does not seem to exist in Teamscale");
+				softly.assertThat(result.errorOutput).doesNotContain("may be too old");
 			});
 		}
 	}

@@ -156,6 +156,14 @@ public class TeamscaleMockServer implements AutoCloseable {
 	}
 
 	/**
+	 * Creates a server that answers every request with a 404 in the format of
+	 * Teamscale's error responses, giving the message as the reason.
+	 */
+	public static TeamscaleMockServer respondingWithNotFound(int port, String message) {
+		return respondingWith(port, SC_NOT_FOUND, "HTTP Status Code: 404 Not Found\nMessage: " + message);
+	}
+
+	/**
 	 * Creates a server that opens sessions normally but answers every report
 	 * upload request with the given status code. Use this to simulate an upload
 	 * attempt that fails while its session is open.

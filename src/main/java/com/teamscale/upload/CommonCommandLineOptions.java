@@ -151,8 +151,8 @@ public abstract class CommonCommandLineOptions {
 
 	/**
 	 * An additional hint that is appended to the error message when Teamscale
-	 * answers a request with HTTP 404. Returns null if this command has no
-	 * additional hint to offer.
+	 * answers a request with HTTP 404 for an unrecognized reason. Returns null if
+	 * this command has no additional hint to offer.
 	 */
 	public String getAdditionalHttp404Hint() {
 		return null;
